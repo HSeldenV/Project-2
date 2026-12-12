@@ -351,3 +351,11 @@ class Logic(QMainWindow, Ui_MainWindow):
             return
 
         self.__database[self.__username]['checking balance'] += amount
+        self.line_deposit_account.setText('')
+        self.line_deposit_amount.setText('')
+        self.line_deposit_name.setText('')
+        self.line_deposit_routing.setText('')
+        self.label_deposit.setStyleSheet('color: green')
+        self.label_deposit.setText('Deposit Successful')
+        self.populate_fields()
+        self.update_db()
