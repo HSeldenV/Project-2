@@ -158,9 +158,10 @@ class Logic(QMainWindow, Ui_MainWindow):
             1, f'To: Checking (----{checking_num_trunc})'
         )
 
+
     def depopulate_fields(self) -> None:
         '''
-        Depopulate fields for security purposes
+        Depopulate fields upon sign out
         '''
         # Greeting
         self.label_greeting.setText('Welcome')
@@ -189,3 +190,37 @@ class Logic(QMainWindow, Ui_MainWindow):
         self.combo_to.setItemText(
             1, 'To: Checking (----)'
         )
+
+
+    def transfer(self) -> None:
+        '''
+        Transfer functionality
+        
+        :raises IndexError: If trying to transfer to and from the same account
+        '''
+        if (self.combo_from.currentIndex() + self.combo_to.currentIndex()) ** 2 == 1:
+            self.error_text_transfer = 'Cannot transfer to and from the same account'
+            self.label_transfer_info.setStyleSheet('color: red')
+            self.label_transfer_info.setText(self.error_text_transfer)
+            return
+
+        amount = self.line_transfer_amount.text()
+        if len(amount) == 0:
+            self.error_text_transfer = 'Enter amount'
+            self.label_transfer_info.setStyleSheet('color: red')
+            self.label_transfer_info.setText(self.error_text_transfer)
+            self.line_transfer_amount.setFocus()
+            return
+        elif 
+
+
+        if self.combo_from.currentIndex() == 0:
+            self.__database[self.__username]['checking account balance'] - amount
+        else:
+            origin = self.__database[self.__username]['savings account balance'] - amount
+
+        if self.combo_to.currentIndex() == 0:
+            destination = 
+        
+        self.label_transfer_info.setStyleSheet('')
+        self.label_transfer_info.setText('')
