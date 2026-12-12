@@ -1,0 +1,15 @@
+from logic import *
+
+
+def main() -> None:
+    '''
+    Run the program.
+    '''
+    application = QApplication([])
+    window = Logic()
+    window.show()
+    application.exec()
+
+
+if __name__ == '__main__':
+    main()
