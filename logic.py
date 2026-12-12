@@ -1,5 +1,4 @@
 import csv
-from re import search
 
 from PyQt6.QtWidgets import *
 
@@ -13,17 +12,35 @@ class Logic(QMainWindow, Ui_MainWindow):
 
     PYBANK_ROUTING_NUMBER = 3141592
 
+    HEADER = (
+        'username',
+        'password',
+        'checking account number',
+        'checking balance',
+        'savings account number',
+        'savings balance',
+        'first name',
+        'last name',
+        'routing number'
+    )
+
     def __init__(self) -> None:
         '''
         Init Logic object for PYBANK app
         '''
         super().__init__()
         self.setupUi(self)
+        self.combo_to.removeItem(2)
+        self.frame_balances.hide()
+        self.frame_functional.hide()
         self.read_db()
+        self.update_db()
         self.signed_in = False
 
         self.button_signin.clicked.connect(lambda : self.sign_in())
         self.button_signout.clicked.connect(lambda : self.sign_out())
+        self.button_send.clicked.connect(lambda : self.transfer())
+        self.button_deposit.clicked.connect(lambda : self.deposit())
 
 
     def sign_in(self) -> None:
@@ -76,17 +93,6 @@ class Logic(QMainWindow, Ui_MainWindow):
         '''
         with open('db.csv', newline='') as db:
             reader = csv.reader(db)
-            self.header = [
-                'username',
-                'password',
-                'checking account number',
-                'checking balance',
-                'savings account number',
-                'savings balance',
-                'first name',
-                'last name',
-                'routing number'
-                ]
             is_first_row = True
             self.__database = {}
             for row in reader:
@@ -111,6 +117,23 @@ class Logic(QMainWindow, Ui_MainWindow):
         Updates database with new data
         '''
 
+        with open('db.csv', 'w', newline='') as db:
+            writer = csv.writer(db)
+            writer.writerow(Logic.HEADER)
+            for user in self.__database:
+                row = (
+                    self.__database[user]['username'],
+                    self.__database[user]['password'],
+                    self.__database[user]['checking account number'],
+                    self.__database[user]['checking balance'],
+                    self.__database[user]['savings account number'],
+                    self.__database[user]['savings balance'],
+                    self.__database[user]['first name'],
+                    self.__database[user]['last name'],
+                    self.__database[user]['routing number']
+                )
+                writer.writerow(row)
+
 
     def populate_fields(self) -> None:
         '''
@@ -126,10 +149,10 @@ class Logic(QMainWindow, Ui_MainWindow):
         checking_bal = round(self.__database[self.__username]['checking balance'], 2)
         if checking_bal >= 0:
             self.label_checking_bal.setStyleSheet('')
-            self.label_checking_bal.setText(f'${checking_bal}')
+            self.label_checking_bal.setText(f'${checking_bal:.2f}')
         else:
             self.label_checking_bal.setStyleSheet('color: red')
-            self.label_checking_bal.setText(f'-${-checking_bal}')
+            self.label_checking_bal.setText(f'-${-checking_bal:.2f}')
 
         # Savings Account
         savings_num_trunc = self.__database[self.__username]['savings account number'][-4:]
@@ -138,10 +161,10 @@ class Logic(QMainWindow, Ui_MainWindow):
         savings_bal = round(self.__database[self.__username]['savings balance'], 2)
         if savings_bal >= 0:
             self.label_savings_bal.setStyleSheet('')
-            self.label_savings_bal.setText(f'${savings_bal}')
+            self.label_savings_bal.setText(f'${savings_bal:.2f}')
         else:
             self.label_savings_bal.setStyleSheet('color: red')
-            self.label_savings_bal.setText(f'-${-checking_bal}')
+            self.label_savings_bal.setText(f'-${-checking_bal:.2f}')
 
         # Transfer Menus
         self.combo_from.setItemText(
@@ -195,8 +218,6 @@ class Logic(QMainWindow, Ui_MainWindow):
     def transfer(self) -> None:
         '''
         Transfer functionality
-        
-        :raises IndexError: If trying to transfer to and from the same account
         '''
         if (self.combo_from.currentIndex() + self.combo_to.currentIndex()) ** 2 == 1:
             self.error_text_transfer = 'Cannot transfer to and from the same account'
@@ -204,23 +225,129 @@ class Logic(QMainWindow, Ui_MainWindow):
             self.label_transfer_info.setText(self.error_text_transfer)
             return
 
-        amount = self.line_transfer_amount.text()
+        amount = self.line_transfer_amount.text().strip()
         if len(amount) == 0:
             self.error_text_transfer = 'Enter amount'
             self.label_transfer_info.setStyleSheet('color: red')
             self.label_transfer_info.setText(self.error_text_transfer)
             self.line_transfer_amount.setFocus()
             return
-        elif 
-
+        if '.' in amount:
+            if len(amount.split('.')[1]) > 2:
+                self.error_text_transfer = 'Invalid amount'
+                self.label_transfer_info.setStyleSheet('color: red')
+                self.label_transfer_info.setText(self.error_text_transfer)
+                self.line_transfer_amount.setFocus()
+                return
+        try:
+            amount = float(amount)
+        except:
+            self.error_text_transfer = 'Invalid amount'
+            self.label_transfer_info.setStyleSheet('color: red')
+            self.label_transfer_info.setText(self.error_text_transfer)
+            self.line_transfer_amount.setFocus()
+            return
+        
 
         if self.combo_from.currentIndex() == 0:
-            self.__database[self.__username]['checking account balance'] - amount
+            if self.__database[self.__username]['checking balance'] < amount:
+                self.error_text_transfer = 'Insufficient Funds'
+                self.label_transfer_info.setStyleSheet('color: red')
+                self.label_transfer_info.setText(self.error_text_transfer)
+                self.line_transfer_amount.setFocus()
+                return
+            else:
+                self.__database[self.__username]['checking balance'] -= amount
         else:
-            origin = self.__database[self.__username]['savings account balance'] - amount
+            if self.__database[self.__username]['savings balance'] < amount:
+                self.error_text_transfer = 'Insufficient Funds'
+                self.label_transfer_info.setStyleSheet('color: red')
+                self.label_transfer_info.setText(self.error_text_transfer)
+                self.line_transfer_amount.setFocus()
+                return
+            else:
+                self.__database[self.__username]['savings balance'] -= amount
 
         if self.combo_to.currentIndex() == 0:
-            destination = 
+            self.__database[self.__username]['savings balance'] += amount
+        elif self.combo_to.currentIndex() == 1:
+            self.__database[self.__username]['checking balance'] += amount
         
-        self.label_transfer_info.setStyleSheet('')
-        self.label_transfer_info.setText('')
+        self.label_transfer_info.setStyleSheet('color: green')
+        self.label_transfer_info.setText('Transfer Successful')
+        self.line_transfer_amount.setText('')
+        self.line_transfer_amount.setFocus()
+
+        self.update_db()
+        self.read_db()
+        self.populate_fields()
+
+
+    def deposit(self) -> None:
+        '''
+        Handles the deposit functionality
+        '''
+        name = self.label_deposit_name.text().strip()
+        if len(name) == 0:
+            self.error_text_deposit = 'Enter name'
+            self.label_deposit_info.setStyleSheet('color: red')
+            self.label_deposit_info.setText(self.error_text_deposit)
+            self.line_deposit_name.setFocus()
+            return
+
+        amount = self.line_deposit_amount.text().strip()
+        if len(amount) == 0:
+            self.error_text_deposit = 'Enter amount'
+            self.label_deposit_info.setStyleSheet('color: red')
+            self.label_deposit_info.setText(self.error_text_deposit)
+            self.line_deposit_amount.setFocus()
+            return
+        if '.' in amount:
+            if len(amount.split('.')[1]) > 2:
+                self.error_text_deposit = 'Invalid amount'
+                self.label_deposit_info.setStyleSheet('color: red')
+                self.label_deposit_info.setText(self.error_text_deposit)
+                self.line_deposit_amount.setFocus()
+                return
+        try:
+            amount = float(amount)
+        except:
+            self.error_text_deposit = 'Invalid amount'
+            self.label_deposit_info.setStyleSheet('color: red')
+            self.label_deposit_info.setText(self.error_text_deposit)
+            self.line_deposit_amount.setFocus()
+            return
+
+        account_from = self.line_deposit_account.text()
+        if len(account_from) == 0:
+            self.error_text_deposit = 'Enter account number'
+            self.label_deposit_info.setStyleSheet('color: red')
+            self.label_deposit_info.setText(self.error_text_deposit)
+            self.line_deposit_account.setFocus()
+            return
+        try:
+            int(account_from)
+        except:
+            self.error_text_deposit = 'Invalid account number'
+            self.label_deposit_info.setStyleSheet('color: red')
+            self.label_deposit_info.setText(self.error_text_deposit)
+            self.line_deposit_account.setFocus()
+            return
+
+        routing_from = self.line_deposit_routing.text()
+        if len(routing_from) == 0:
+            self.error_text_deposit = 'Enter routing number'
+            self.label_deposit_info.setStyleSheet('color: red')
+            self.label_deposit_info.setText(self.error_text_deposit)
+            self.line_deposit_routing.setFocus()
+            return
+        try:
+            int(account_from)
+        except:
+            self.error_text_deposit = 'Invalid routing number'
+            self.label_deposit_info.setStyleSheet('color: red')
+            self.label_deposit_info.setText(self.error_text_deposit)
+            self.line_deposit_routing.setFocus()
+            return
+
+        self.__database[self.__username]['checking balance'] += amount
